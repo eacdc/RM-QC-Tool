@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Raw Material QC Tool - Pending GRNs</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="app-header">
+      <div class="header-content">
+        <div class="header-left">
+          <div class="logo-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+            </svg>
+          </div>
+          <h1 id="app-title">Raw Material QC Tool - Pending GRNs</h1>
+        </div>
+        <div class="header-right">
+          <div class="header-search-audited hidden" id="header-search-audited-wrap">
+            <input type="text" id="search-audited-grn-input" placeholder="Voucher No or Transaction ID" class="header-search-input" autocomplete="off" />
+            <button type="button" id="btn-search-audited-grn" class="btn-primary small">Search Audited GRNs</button>
+            <span id="search-audited-grn-error" class="header-search-error"></span>
+          </div>
+          <button id="btn-add-parameter" class="btn-dashboard hidden" type="button">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+            </svg>
+            Add Parameter
+          </button>
+          <button id="btn-dashboard" class="btn-dashboard hidden">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/>
+            </svg>
+            Dashboard
+          </button>
+          <span id="user-info" class="user-info hidden"></span>
+          <button id="btn-logout" class="btn-icon hidden" title="Logout">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Login Section -->
+      <section id="login-section" class="card">
+        <div class="card-header">
+          <h2>Welcome to Raw Material QC Tool</h2>
+          <p class="subtitle">Quality Control - Pending GRNs (Goods Receipt Notes)</p>
+        </div>
+        <form id="login-form">
+          <div class="form-row">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required />
+          </div>
+          <div class="form-row">
+            <label for="database">Database</label>
+            <select id="database" name="database" required>
+              <option value="">Select database</option>
+              <option value="KOL">KOL</option>
+              <option value="AHM">AHM</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">
+              <span class="btn-text">Sign In</span>
+              <span class="btn-loader hidden"></span>
+            </button>
+          </div>
+          <p id="login-error" class="error" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <!-- Pending GRNs Section -->
+      <section id="running-processes-section" class="hidden">
+        <div class="section-header">
+          <div class="section-header-content">
+            <div class="running-processes-title">
+              <h2>Pending GRNs</h2>
+              <span id="running-processes-count" class="count-badge orange">0</span>
+            </div>
+            <p class="subtitle">GRNs not yet QC'd (Voucher Date on or after 22-Feb-2026)</p>
+          </div>
+        </div>
+
+        <div class="pending-grn-filter card">
+          <div class="pending-grn-filter-header">
+            <label for="pending-grn-filter-input">Filter pending GRNs</label>
+            <div class="pending-grn-filter-row">
+              <input type="text" id="pending-grn-filter-input" placeholder="Filter by voucher no, manufacturer, item type..." autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <div id="running-processes-list" class="running-processes-list"></div>
+        <div id="no-running-processes" class="empty-state hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <h3>No Pending GRNs</h3>
+          <p>All GRNs in scope have been QC'd</p>
+        </div>
+      </section>
+
+      <!-- Audit Form Section -->
+      <section id="audit-form-section" class="audit-form-section-layout hidden">
+        <div class="audit-form-header">
+          <div class="section-header">
+            <button id="btn-back-to-processes" class="back-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+              </svg>
+              Back to Pending GRNs
+            </button>
+            <div class="section-header-content">
+              <h2>Raw Material QC Audit</h2>
+              <p class="subtitle">Complete all item parameters</p>
+            </div>
+          </div>
+          <div class="audit-process-info">
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">Manufacturer</span>
+                <span class="info-value" id="audit-manufacturer">-</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Item Type</span>
+                <span class="info-value" id="audit-item-type">-</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Voucher Date</span>
+                <span class="info-value" id="audit-voucher-date">-</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Voucher No</span>
+                <span class="info-value" id="audit-voucher-no">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="audit-form-body">
+          <div class="audit-form-container">
+            <form id="inspection-form">
+              <div id="inspection-fields" class="inspection-fields">
+                <!-- Dynamic fields from ItemGroupParameters -->
+              </div>
+              <div class="form-actions-audit">
+                <button type="button" id="btn-cancel-audit" class="btn-secondary-audit">Cancel</button>
+                <button type="submit" class="btn-submit-audit">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
+                  </svg>
+                  Submit Audit
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dashboard Section -->
+      <section id="dashboard-section" class="hidden">
+        <div class="section-header dashboard-header">
+          <button id="btn-back-to-processes-from-dashboard" class="back-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+            </svg>
+            Back to Pending GRNs
+          </button>
+          <div class="section-header-content">
+            <h2>Raw Material QC Inspector Dashboard</h2>
+            <p class="subtitle">Daily performance overview</p>
+            <p id="dashboard-date-range" class="dashboard-date-range"></p>
+          </div>
+        </div>
+
+        <div class="dashboard-filters card">
+          <div class="filter-group">
+            <label for="dashboard-person-filter">QC Person</label>
+            <select id="dashboard-person-filter">
+              <option value="">All QC Persons</option>
+            </select>
+          </div>
+          <button id="btn-dashboard-fetch" class="btn-primary small">Fetch</button>
+        </div>
+
+        <div id="dashboard-empty-state" class="empty-state hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <h3>No Data</h3>
+          <p>Adjust your filters or pick a different date range.</p>
+        </div>
+
+        <div id="dashboard-table-container" class="dashboard-table card hidden">
+          <div class="table-scroll">
+            <table>
+              <thead id="dashboard-table-head"></thead>
+              <tbody id="dashboard-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <small>&copy; <span id="year"></span> CDC. All rights reserved.</small>
+    </footer>
+  </div>
+
+  <div id="add-parameter-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="add-parameter-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="add-parameter-modal-title">Add Parameter for Item Group</h3>
+        <div class="modal-header-actions">
+          <button type="button" id="btn-modify-item-group" class="btn-secondary small" title="Modify parameters for selected item group">Modify Item Group</button>
+          <button id="btn-add-parameter-modal-close" class="btn-icon small" title="Close">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <form id="add-parameter-form">
+        <div class="modal-body">
+          <div class="form-row">
+            <label for="add-param-item-type">Item Type</label>
+            <select id="add-param-item-type" required>
+              <option value="">Select item type</option>
+            </select>
+          </div>
+          <div id="add-param-sections">
+            <div class="param-section" data-section-index="1">
+              <h4 class="param-section-title">Parameter 1</h4>
+              <div class="form-row">
+                <label>Parameter</label>
+                <select name="add-param-parameter" class="add-param-parameter" required>
+                  <option value="">Select parameter</option>
+                  <option value="Quality">Quality</option>
+                  <option value="GSM">GSM</option>
+                  <option value="CertificationType">CertificationType</option>
+                  <option value="Moisture">Moisture</option>
+                  <option value="Moisture Value">Moisture Value</option>
+                  <option value="SizeW">SizeW</option>
+                  <option value="SizeL">SizeL</option>
+                  <option value="Caliper">Caliper</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Type</label>
+                <select name="add-param-type" class="add-param-type" required>
+                  <option value="">Select type</option>
+                  <option value="tolerance">Tolerance</option>
+                  <option value="value">Value</option>
+                  <option value="dropdown">Dropdown</option>
+                </select>
+              </div>
+              <div class="form-row add-param-value-row-section hidden">
+                <label>Value</label>
+                <div class="add-param-value-tolerance-wrap hidden">
+                  <input type="number" name="add-param-value-tolerance" class="add-param-value-tolerance" step="any" placeholder="Enter number" />
+                </div>
+                <div class="add-param-value-dropdown-wrap hidden">
+                  <div class="checkbox-group">
+                    <label class="checkbox-label"><input type="checkbox" name="add-param-dropdown" value="NA" /> NA</label>
+                    <label class="checkbox-label"><input type="checkbox" name="add-param-dropdown" value="OK" /> OK</label>
+                    <label class="checkbox-label"><input type="checkbox" name="add-param-dropdown" value="NOT OK" /> NOT OK</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btn-add-param-section" class="btn-secondary small">Add Parameter</button>
+          <p id="add-parameter-error" class="error"></p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-add-parameter-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" id="btn-add-parameter-save" class="btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modify Item Group modal: list/edit/delete parameters for selected item group -->
+  <div id="modify-item-group-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modify-item-group-modal-title">
+    <div class="modal-content modal-content-wide">
+      <div class="modal-header">
+        <h3 id="modify-item-group-modal-title">Modify Item Group Parameters</h3>
+        <button id="btn-modify-item-group-close" class="btn-icon small" title="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="modify-item-group-select">Item Group</label>
+          <select id="modify-item-group-select">
+            <option value="">Select item type</option>
+          </select>
+        </div>
+        <p id="modify-item-group-error" class="error"></p>
+        <div id="modify-item-group-loading" class="hidden">Loading...</div>
+        <div id="modify-item-group-list" class="modify-param-list hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="modify-item-group-tbody"></tbody>
+          </table>
+        </div>
+        <div id="modify-item-group-empty" class="empty-state empty-state-compact hidden">No parameters for this group. Add them from the Add Parameter form.</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-modify-item-group-done" class="btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading-overlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+    <p>Loading...</p>
+  </div>
+
+  <div id="dashboard-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dashboard-modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="dashboard-modal-title">Select Date Range</h3>
+        <button id="btn-dashboard-modal-close" class="btn-icon small" title="Close modal">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <form id="dashboard-modal-form">
+        <div class="modal-body">
+          <div class="form-row">
+            <label for="dashboard-start-date">Start Date</label>
+            <input type="date" id="dashboard-start-date" required />
+          </div>
+          <div class="form-row">
+            <label for="dashboard-end-date">End Date</label>
+            <input type="date" id="dashboard-end-date" required />
+          </div>
+          <p class="modal-hint">Select Date in DD-MM-YYYY format</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-dashboard-cancel" class="btn-secondary">Cancel</button>
+          <button type="submit" id="btn-dashboard-apply" class="btn-primary">OK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="job-card-results-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="job-card-results-modal-title">
+    <div class="modal-content modal-content-wide">
+      <div class="modal-header">
+        <h3 id="job-card-results-modal-title">QC entries for GRN</h3>
+        <button id="btn-job-card-results-close" class="btn-icon small" title="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="job-card-modal-empty" class="empty-state empty-state-compact hidden">
+          <p>No QC entries found for this GRN.</p>
+        </div>
+        <div id="job-card-modal-table-wrap" class="table-scroll hidden">
+          <table>
+            <thead id="job-card-modal-table-head"></thead>
+            <tbody id="job-card-modal-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-job-card-results-done" class="btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dashboard-audit-detail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dashboard-audit-detail-modal-title">
+    <div class="modal-content modal-content-wide">
+      <div class="modal-header">
+        <h3 id="dashboard-audit-detail-modal-title">Audit detail</h3>
+        <button id="btn-dashboard-audit-detail-close" class="btn-icon small" title="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="dashboard-audit-detail-empty" class="empty-state empty-state-compact hidden">
+          <p>No audit detail found for this selection.</p>
+        </div>
+        <div id="dashboard-audit-detail-table-wrap" class="table-scroll hidden">
+          <table>
+            <thead id="dashboard-audit-detail-table-head"></thead>
+            <tbody id="dashboard-audit-detail-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-dashboard-audit-detail-done" class="btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
