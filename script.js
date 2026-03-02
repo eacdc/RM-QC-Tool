@@ -27,6 +27,7 @@
       filteredData: [],
     },
     pendingGRNsFull: [],
+    jobCardResultsData: [],
   };
 
   const SESSION_KEY = 'raw_qc_session';
@@ -58,6 +59,7 @@
     jobCardModalTableBody: document.getElementById('job-card-modal-table-body'),
     btnJobCardResultsClose: document.getElementById('btn-job-card-results-close'),
     btnJobCardResultsDone: document.getElementById('btn-job-card-results-done'),
+    btnJobCardExportExcel: document.getElementById('btn-job-card-export-excel'),
     inspectionForm: document.getElementById('inspection-form'),
     inspectionFields: document.getElementById('inspection-fields'),
     auditVoucherNo: document.getElementById('audit-voucher-no'),
@@ -142,6 +144,57 @@
     const d = value instanceof Date ? value : new Date(value);
     if (Number.isNaN(d.getTime())) return String(value);
     return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  /**
+   * Same logic as backend computeValidationStatus.
+   * tolerance: standard (targetValue or standardValue) ± (tolerance% of standard); returns 'Ok' | 'Not Ok' | 'NA'.
+   * dropdown: 'Ok' when value selected, else 'NA'.
+   * value: 'NA'.
+   */
+  function computeValidationStatusFrontend(paramType, paramToleranceValue, actualValue, targetValue, standardValue) {
+    const typeVal = (paramType || '').toString().toLowerCase();
+    const actual = (actualValue != null ? String(actualValue).trim() : '');
+    if (typeVal === 'value') return 'NA';
+    if (typeVal === 'dropdown' || typeVal === 'combo') {
+      return actual !== '' ? 'Ok' : 'NA';
+    }
+    if (typeVal === 'tolerance') {
+      const standardRaw = targetValue != null && targetValue !== '' ? targetValue : (standardValue != null && standardValue !== '' ? standardValue : null);
+      const standard = standardRaw != null ? parseFloat(String(standardRaw)) : NaN;
+      const tolerance = paramToleranceValue != null && paramToleranceValue !== '' ? parseFloat(String(paramToleranceValue)) : NaN;
+      const actualNum = actual !== '' ? parseFloat(actual) : NaN;
+      if (Number.isNaN(standard) || Number.isNaN(tolerance) || Number.isNaN(actualNum)) return 'NA';
+      const low = standard - ((tolerance / 100) * standard);
+      const high = standard + ((tolerance / 100) * standard);
+      return (actualNum >= low && actualNum <= high) ? 'Ok' : 'Not Ok';
+    }
+    return 'NA';
+  }
+
+  const VALIDATION_TICK_HTML = '<span class="validation-icon validation-tick" aria-label="Ok"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg></span>';
+  const VALIDATION_CROSS_HTML = '<span class="validation-icon validation-cross" aria-label="Not Ok"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></span>';
+
+  function updateValidationIndicator(inputOrSelect) {
+    const wrap = inputOrSelect.closest('.inspection-field');
+    if (!wrap) return;
+    let indicator = wrap.querySelector('.validation-indicator');
+    if (!indicator) return;
+    const paramType = inputOrSelect.dataset.paramType || '';
+    const toleranceValue = inputOrSelect.dataset.toleranceValue;
+    const targetValue = inputOrSelect.dataset.targetValue;
+    const standardValue = inputOrSelect.dataset.standardValue || '';
+    const actual = (inputOrSelect.value != null ? String(inputOrSelect.value).trim() : '');
+    const status = computeValidationStatusFrontend(paramType, toleranceValue, actual, targetValue, standardValue);
+    indicator.innerHTML = '';
+    indicator.classList.remove('validation-ok', 'validation-not-ok');
+    if (status === 'Ok') {
+      indicator.classList.add('validation-ok');
+      indicator.innerHTML = VALIDATION_TICK_HTML;
+    } else if (status === 'Not Ok') {
+      indicator.classList.add('validation-not-ok');
+      indicator.innerHTML = VALIDATION_CROSS_HTML;
+    }
   }
 
   function getDefaultDashboardRange() {
@@ -400,25 +453,43 @@
     if (list) list.classList.remove('hidden');
     if (none) none.classList.add('hidden');
 
-    const html = rows.map(function(grn, idx) {
-      const manufacturer = grn.Manufacturer ?? grn.manufacturer ?? '-';
-      const voucherNo = grn.VoucherNo ?? grn.voucherNo ?? '-';
-      const voucherDate = grn.VoucherDate != null ? formatDateForDisplay(grn.VoucherDate) : '-';
-      const itemType = grn.ItemType ?? grn.itemType ?? '-';
-      return '<div class="running-process-card">' +
-        '<div class="process-card-header">' +
-        '<div class="process-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"/></svg></div>' +
-        '<div class="process-card-info"><h4>' + escapeHtml(voucherNo) + '</h4><span class="status-badge">Pending QC</span></div></div>' +
-        '<div class="process-card-details">' +
-        '<div class="detail-item"><div class="detail-content"><div class="detail-label">Manufacturer</div><div class="detail-value">' + escapeHtml(manufacturer) + '</div></div></div>' +
-        '<div class="detail-item"><div class="detail-content"><div class="detail-label">Voucher Date</div><div class="detail-value">' + escapeHtml(voucherDate) + '</div></div></div>' +
-        '<div class="detail-item"><div class="detail-content"><div class="detail-label">Item Type</div><div class="detail-value">' + escapeHtml(itemType) + '</div></div></div>' +
-        '</div>' +
-        '<div class="process-card-actions"><button type="button" class="btn-start-audit" data-grn-index="' + idx + '">Start Audit</button></div>' +
-        '</div>';
-    }).join('');
+    const columns = [
+      { key: 'VoucherDate', label: 'GRN Date' },
+      { key: 'VoucherNo', label: 'GRN Num' },
+      { key: 'Vendor', label: 'Vendor' },
+      { key: 'ItemName', label: 'Item name' },
+      { key: 'ItemType', label: 'Item Category' },
+      { key: 'ReceiptQuantity', label: 'Qty Received' },
+      { key: '_action', label: '' },
+    ];
 
-    list.innerHTML = html;
+    let tableHtml = '<div class="table-scroll"><table class="pending-grn-table"><thead><tr>';
+    columns.forEach(function(c) {
+      tableHtml += '<th>' + escapeHtml(c.label) + '</th>';
+    });
+    tableHtml += '</tr></thead><tbody>';
+
+    rows.forEach(function(grn, idx) {
+      const voucherDate = grn.VoucherDate != null ? formatDateForDisplay(grn.VoucherDate) : '-';
+      const voucherNo = grn.VoucherNo ?? grn.voucherNo ?? '-';
+      const vendor = grn.Vendor ?? grn.Manufacturer ?? grn.vendor ?? grn.manufacturer ?? '-';
+      const itemName = grn.ItemName ?? grn.itemName ?? '-';
+      const itemType = grn.ItemType ?? grn.itemType ?? '-';
+      const qty = grn.ReceiptQuantity != null && grn.ReceiptQuantity !== '' ? formatTableCellValue(grn.ReceiptQuantity) : '-';
+      tableHtml += '<tr>';
+      tableHtml += '<td>' + escapeHtml(voucherDate) + '</td>';
+      tableHtml += '<td>' + escapeHtml(voucherNo) + '</td>';
+      tableHtml += '<td>' + escapeHtml(vendor) + '</td>';
+      tableHtml += '<td>' + escapeHtml(itemName) + '</td>';
+      tableHtml += '<td>' + escapeHtml(itemType) + '</td>';
+      tableHtml += '<td>' + escapeHtml(qty) + '</td>';
+      tableHtml += '<td class="col-action"><button type="button" class="btn-start-audit small" data-grn-index="' + idx + '">Start Audit</button></td>';
+      tableHtml += '</tr>';
+    });
+
+    tableHtml += '</tbody></table></div>';
+    list.innerHTML = tableHtml;
+
     list.querySelectorAll('.btn-start-audit').forEach(function(btn) {
       btn.addEventListener('click', function() {
         const idx = parseInt(btn.getAttribute('data-grn-index'), 10);
@@ -447,12 +518,22 @@
       const name = p.parameter ?? p.Parameter ?? '';
       const fieldType = (p.type ?? p.Type ?? 'Text').toString().toLowerCase();
       const standardVal = p.standardValue ?? p.standard ?? null;
+      const targetVal = p.targetValue ?? null;
+      const paramValue = p.value ?? p.Value ?? null;
       const id = 'field-' + i;
       const wrap = document.createElement('div');
       wrap.className = 'inspection-field';
       const label = document.createElement('label');
       label.setAttribute('for', id);
-      label.innerHTML = escapeHtml(name) + ' <span class="required-indicator">*</span>';
+      const typeLabel = fieldType === 'tolerance' ? 'Tolerance' : (fieldType === 'dropdown' || fieldType === 'combo' ? 'Dropdown' : 'Value');
+      let valueText = '';
+      if (paramValue != null && paramValue !== '') valueText = String(paramValue).trim();
+      if ((fieldType === 'dropdown' || fieldType === 'combo') && !valueText && p.options && p.options.length) valueText = p.options.join(', ');
+      if ((fieldType === 'dropdown' || fieldType === 'combo') && !valueText && (p.value ?? p.Value)) valueText = String(p.value ?? p.Value).replace(/[,|/]/g, ', ');
+      const targetText = targetVal != null && targetVal !== '' ? 'Target: ' + String(targetVal).trim() : '';
+      const parts = [typeLabel + (valueText ? ': ' + valueText : ''), targetText].filter(Boolean);
+      const hintHtml = parts.length ? ' <span class="param-meta">(' + escapeHtml(parts.join(' | ')) + ')</span>' : '';
+      label.innerHTML = escapeHtml(name) + hintHtml + ' <span class="required-indicator">*</span>';
       let input;
       if (fieldType === 'combo' || fieldType === 'dropdown') {
         input = document.createElement('select');
@@ -466,7 +547,7 @@
         opt0.disabled = true;
         opt0.selected = true;
         input.appendChild(opt0);
-        const opts = p.options || (p.Value ? String(p.Value).split(/[,|]/).map(function(s) { return s.trim(); }).filter(Boolean) : []);
+        const opts = p.options || ((p.value ?? p.Value) != null && (p.value ?? p.Value) !== '' ? String(p.value ?? p.Value).split(/[,|/]/).map(function(s) { return s.trim(); }).filter(Boolean) : []);
         opts.forEach(function(o) {
           const opt = document.createElement('option');
           opt.value = o;
@@ -486,9 +567,21 @@
       input.dataset.parameterId = (p.id != null ? p.id : '') + '';
       input.dataset.standardValue = (standardVal != null ? standardVal : '') + '';
       input.dataset.parameterOrder = (p.parameterOrder != null ? p.parameterOrder : i + 1) + '';
+      input.dataset.paramType = fieldType;
+      input.dataset.toleranceValue = (paramValue != null && paramValue !== '') ? String(paramValue).trim() : '';
+      input.dataset.targetValue = (targetVal != null && targetVal !== '') ? String(targetVal).trim() : '';
+      const inputWrap = document.createElement('div');
+      inputWrap.className = 'inspection-input-wrap';
+      const indicator = document.createElement('span');
+      indicator.className = 'validation-indicator';
+      indicator.setAttribute('aria-live', 'polite');
+      inputWrap.appendChild(input);
+      inputWrap.appendChild(indicator);
       wrap.appendChild(label);
-      wrap.appendChild(input);
+      wrap.appendChild(inputWrap);
       elements.inspectionFields.appendChild(wrap);
+      input.addEventListener('input', function() { updateValidationIndicator(input); });
+      input.addEventListener('change', function() { updateValidationIndicator(input); });
     });
   }
 
@@ -504,7 +597,7 @@
       state.currentInspectionParameters = params;
       if (elements.auditVoucherNo) elements.auditVoucherNo.textContent = grn.VoucherNo ?? grn.voucherNo ?? '-';
       if (elements.auditVoucherDate) elements.auditVoucherDate.textContent = grn.VoucherDate != null ? formatDateForDisplay(grn.VoucherDate) : '-';
-      if (elements.auditManufacturer) elements.auditManufacturer.textContent = grn.Manufacturer ?? grn.manufacturer ?? '-';
+      if (elements.auditManufacturer) elements.auditManufacturer.textContent = grn.Vendor ?? grn.Manufacturer ?? grn.vendor ?? grn.manufacturer ?? '-';
       if (elements.auditItemType) elements.auditItemType.textContent = grn.ItemType ?? grn.itemType ?? '-';
       generateInspectionForm(params);
       showSection(elements.auditFormSection, 'audit-form');
@@ -607,15 +700,19 @@
     }
     const filtered = full.filter(function(grn) {
       const voucherNo = String(grn.VoucherNo ?? grn.voucherNo ?? '').toLowerCase();
-      const manufacturer = String(grn.Manufacturer ?? grn.manufacturer ?? '').toLowerCase();
+      const vendor = String(grn.Vendor ?? grn.Manufacturer ?? grn.vendor ?? grn.manufacturer ?? '').toLowerCase();
       const itemType = String(grn.ItemType ?? grn.itemType ?? '').toLowerCase();
+      const itemName = String(grn.ItemName ?? grn.itemName ?? '').toLowerCase();
       const tid = String(grn.TransactionID ?? grn.transactionID ?? '');
       const voucherDate = grn.VoucherDate != null ? formatDateForDisplay(grn.VoucherDate).toLowerCase() : '';
+      const qty = String(grn.ReceiptQuantity ?? '').toLowerCase();
       return voucherNo.indexOf(query) !== -1 ||
-        manufacturer.indexOf(query) !== -1 ||
+        vendor.indexOf(query) !== -1 ||
         itemType.indexOf(query) !== -1 ||
+        itemName.indexOf(query) !== -1 ||
         tid.indexOf(query) !== -1 ||
-        voucherDate.indexOf(query) !== -1;
+        voucherDate.indexOf(query) !== -1 ||
+        qty.indexOf(query) !== -1;
     });
     renderPendingGRNs(filtered);
   }
@@ -643,7 +740,8 @@
     const headEl = elements.jobCardModalTableHead;
     const bodyEl = elements.jobCardModalTableBody;
     if (titleEl) titleEl.textContent = 'QC entries for ' + (searchLabel || 'GRN');
-    if (!data || data.length === 0) {
+    const rows = data || [];
+    if (rows.length === 0) {
       if (emptyEl) emptyEl.classList.remove('hidden');
       if (wrapEl) wrapEl.classList.add('hidden');
       return;
@@ -651,18 +749,31 @@
     if (emptyEl) emptyEl.classList.add('hidden');
     if (wrapEl) wrapEl.classList.remove('hidden');
     const columns = [
-      { key: 'VoucherNo', label: 'Voucher No' },
-      { key: 'VoucherDate', label: 'Voucher Date' },
-      { key: 'AuditedDate', label: 'Audited Date' },
-      { key: 'UserName', label: 'Username' },
+      { key: 'VoucherNo', label: 'Voucher number' },
+      { key: 'TransactionDetailID', label: 'Transaction Detail ID' },
+      { key: 'AuditDateTime', label: 'Audit date time' },
+      { key: 'VoucherDate', label: 'Voucher date' },
+      { key: 'ParameterName', label: 'Parameter name(s)' },
+      { key: 'StandardValue', label: 'Standard value' },
+      { key: 'ActualValue', label: 'Actual value' },
+      { key: 'ValidationStatus', label: 'Validation status' },
     ];
     headEl.innerHTML = '<tr>' + columns.map(function(c) { return '<th>' + escapeHtml(c.label) + '</th>'; }).join('') + '</tr>';
-    bodyEl.innerHTML = data.map(function(row) {
+    bodyEl.innerHTML = rows.map(function(row) {
       return '<tr>' + columns.map(function(col) {
-        const val = row[col.key] ?? row[col.key.toLowerCase()];
-        const display = col.key === 'VoucherDate' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))
-          ? formatDateForDisplay(val)
-          : formatTableCellValue(val);
+        const key = col.key;
+        const lowerKey = key.replace(/([A-Z])/g, function(m) { return m.toLowerCase(); });
+        const val = row[key] ?? row[lowerKey];
+        let display;
+        if (key === 'AuditDateTime' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))) {
+          display = formatDateTimeForDisplay(val);
+        } else if (key === 'VoucherDate' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))) {
+          display = formatDateForDisplay(val);
+        } else if (key === 'TransactionDetailID') {
+          display = val != null && val !== '' ? String(val) : '-';
+        } else {
+          display = formatTableCellValue(val);
+        }
         return '<td>' + escapeHtml(display) + '</td>';
       }).join('') + '</tr>';
     }).join('');
@@ -674,6 +785,55 @@
 
   function closeJobCardResultsModal() {
     if (elements.jobCardResultsModal) elements.jobCardResultsModal.classList.add('hidden');
+  }
+
+  function escapeCsvCell(v) {
+    if (v == null) return '';
+    const s = String(v);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportJobCardToExcel() {
+    const rows = state.jobCardResultsData || [];
+    if (rows.length === 0) {
+      alert('No data to export.');
+      return;
+    }
+    const columns = [
+      { key: 'VoucherNo', label: 'Voucher number' },
+      { key: 'TransactionDetailID', label: 'Transaction Detail ID' },
+      { key: 'AuditDateTime', label: 'Audit date time' },
+      { key: 'VoucherDate', label: 'Voucher date' },
+      { key: 'ParameterName', label: 'Parameter name(s)' },
+      { key: 'StandardValue', label: 'Standard value' },
+      { key: 'ActualValue', label: 'Actual value' },
+      { key: 'ValidationStatus', label: 'Validation status' },
+    ];
+    const lowerKeys = {};
+    columns.forEach(function(c) {
+      lowerKeys[c.key] = c.key.replace(/([A-Z])/g, function(m) { return m.toLowerCase(); });
+    });
+    const headerRow = columns.map(function(c) { return escapeCsvCell(c.label); }).join(',');
+    const dataRows = rows.map(function(row) {
+      return columns.map(function(col) {
+        const key = col.key;
+        const lk = lowerKeys[key];
+        let val = row[key] ?? row[lk];
+        if (key === 'AuditDateTime' && val != null) val = formatDateTimeForDisplay(val);
+        else if (key === 'VoucherDate' && val != null) val = formatDateForDisplay(val);
+        else if (key === 'TransactionDetailID' && val != null) val = String(val);
+        return escapeCsvCell(val);
+      }).join(',');
+    });
+    const csv = [headerRow].concat(dataRows).join('\r\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'qc-entries-' + (new Date().toISOString().slice(0, 10)) + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function handleJobCardSearch() {
@@ -690,7 +850,8 @@
     showLoading();
     try {
       const result = await fetchGRNEntries(val);
-      renderJobCardModal(result.data || [], result.details || [], val);
+      state.jobCardResultsData = result.data || [];
+      renderJobCardModal(state.jobCardResultsData, result.details || [], val);
       openJobCardResultsModal();
     } catch (err) {
       if (elements.searchAuditedGrnError) elements.searchAuditedGrnError.textContent = err.message || 'Search failed';
@@ -713,6 +874,7 @@
   }
   if (elements.btnJobCardResultsClose) elements.btnJobCardResultsClose.addEventListener('click', closeJobCardResultsModal);
   if (elements.btnJobCardResultsDone) elements.btnJobCardResultsDone.addEventListener('click', closeJobCardResultsModal);
+  if (elements.btnJobCardExportExcel) elements.btnJobCardExportExcel.addEventListener('click', exportJobCardToExcel);
 
   async function fetchInspectorPerformance(startDate, endDate) {
     const data = await apiRequest('raw-qc/reports/inspector-performance', {

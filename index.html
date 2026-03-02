@@ -92,12 +92,12 @@
           <div class="pending-grn-filter-header">
             <label for="pending-grn-filter-input">Filter pending GRNs</label>
             <div class="pending-grn-filter-row">
-              <input type="text" id="pending-grn-filter-input" placeholder="Filter by voucher no, manufacturer, item type..." autocomplete="off" />
+              <input type="text" id="pending-grn-filter-input" placeholder="Filter by voucher no, vendor, item name, item type, qty..." autocomplete="off" />
             </div>
           </div>
         </div>
 
-        <div id="running-processes-list" class="running-processes-list"></div>
+        <div id="running-processes-list" class="pending-grn-table-wrap"></div>
         <div id="no-running-processes" class="empty-state hidden">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
             <path d="M8 5v14l11-7z"/>
@@ -365,20 +365,23 @@
 
   <div id="job-card-results-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="job-card-results-modal-title">
     <div class="modal-content modal-content-wide">
-      <div class="modal-header">
+      <div class="modal-header job-card-results-modal-header">
         <h3 id="job-card-results-modal-title">QC entries for GRN</h3>
-        <button id="btn-job-card-results-close" class="btn-icon small" title="Close">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-          </svg>
-        </button>
+        <div class="modal-header-actions">
+          <button type="button" id="btn-job-card-export-excel" class="btn-secondary small" title="Export to Excel">Export to Excel</button>
+          <button id="btn-job-card-results-close" class="btn-icon small" title="Close">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="modal-body">
         <div id="job-card-modal-empty" class="empty-state empty-state-compact hidden">
           <p>No QC entries found for this GRN.</p>
         </div>
-        <div id="job-card-modal-table-wrap" class="table-scroll hidden">
-          <table>
+        <div id="job-card-modal-table-wrap" class="table-scroll job-card-entries-table-wrap hidden">
+          <table class="job-card-entries-table">
             <thead id="job-card-modal-table-head"></thead>
             <tbody id="job-card-modal-table-body"></tbody>
           </table>

@@ -426,7 +426,61 @@ input:focus, select:focus {
   background: var(--primary-hover);
 }
 
-.empty-state {
+.btn-start-audit.small {
+  flex: none;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.pending-grn-table-wrap {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+
+.pending-grn-table-wrap .table-scroll {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+.pending-grn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.pending-grn-table th,
+.pending-grn-table td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.pending-grn-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.pending-grn-table th {
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 var(--border-color);
+}
+
+.pending-grn-table tbody tr:hover {
+  background: rgba(34, 197, 94, 0.06);
+}
+
+.pending-grn-table .col-action {
+  white-space: nowrap;
+  width: 1%;
+}
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -503,7 +557,55 @@ input:focus, select:focus {
   width: 800px;
 }
 
-.modal-header {
+#job-card-results-modal .modal-content {
+  width: 1200px;
+  max-width: 95vw;
+}
+
+.job-card-results-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.job-card-results-modal-header .modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.job-card-entries-table-wrap {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.job-card-entries-table-wrap.job-card-entries-table-wrap {
+  min-width: 100%;
+}
+
+.job-card-entries-table {
+  width: 100%;
+  table-layout: auto;
+}
+
+.job-card-entries-table th,
+.job-card-entries-table td {
+  padding: 0.35rem 0.5rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.job-card-entries-table th {
+  background: var(--bg-primary);
+  color: var(--text-muted);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -760,6 +862,7 @@ input:focus, select:focus {
 
 .inspection-field label {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
 }
@@ -774,7 +877,59 @@ input:focus, select:focus {
   color: #ef4444;
 }
 
-.form-input,
+.param-meta {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: normal;
+  margin-left: 0.25rem;
+}
+
+.inspection-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.inspection-input-wrap .form-input,
+.inspection-input-wrap .form-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.validation-indicator {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+}
+
+.validation-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.validation-tick {
+  color: #22c55e;
+}
+
+.validation-tick svg {
+  width: 22px;
+  height: 22px;
+}
+
+.validation-cross {
+  color: #ef4444;
+}
+
+.validation-cross svg {
+  width: 22px;
+  height: 22px;
+}
+
 .form-select {
   width: 100%;
   padding: 0.875rem 1rem;
