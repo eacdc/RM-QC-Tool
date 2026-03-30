@@ -51,6 +51,7 @@
     btnSearchAuditedGrn: document.getElementById('btn-search-audited-grn'),
     searchAuditedGrnError: document.getElementById('search-audited-grn-error'),
     pendingGrnFilterInput: document.getElementById('pending-grn-filter-input'),
+    btnExportPendingGrn: document.getElementById('btn-export-pending-grn'),
     jobCardResultsModal: document.getElementById('job-card-results-modal'),
     jobCardResultsModalTitle: document.getElementById('job-card-results-modal-title'),
     jobCardModalEmpty: document.getElementById('job-card-modal-empty'),
@@ -691,14 +692,13 @@
     }
   }
 
-  function applyPendingGrnFilter() {
+  function getFilteredPendingGrns() {
     const query = (elements.pendingGrnFilterInput && elements.pendingGrnFilterInput.value) ? elements.pendingGrnFilterInput.value.trim().toLowerCase() : '';
     const full = state.pendingGRNsFull || [];
     if (!query) {
-      renderPendingGRNs(full);
-      return;
+      return full;
     }
-    const filtered = full.filter(function(grn) {
+    return full.filter(function(grn) {
       const voucherNo = String(grn.VoucherNo ?? grn.voucherNo ?? '').toLowerCase();
       const vendor = String(grn.Vendor ?? grn.Manufacturer ?? grn.vendor ?? grn.manufacturer ?? '').toLowerCase();
       const itemType = String(grn.ItemType ?? grn.itemType ?? '').toLowerCase();
@@ -714,7 +714,45 @@
         voucherDate.indexOf(query) !== -1 ||
         qty.indexOf(query) !== -1;
     });
+  }
+
+  function applyPendingGrnFilter() {
+    const filtered = getFilteredPendingGrns();
     renderPendingGRNs(filtered);
+  }
+
+  function exportPendingGrnToExcel() {
+    const rows = getFilteredPendingGrns();
+    if (!rows || rows.length === 0) {
+      alert('No pending GRN rows to export.');
+      return;
+    }
+    const columns = [
+      { key: 'VoucherDate', label: 'GRN Date' },
+      { key: 'VoucherNo', label: 'GRN Num' },
+      { key: 'Vendor', label: 'Vendor' },
+      { key: 'ItemName', label: 'Item name' },
+      { key: 'ItemType', label: 'Item Category' },
+      { key: 'ReceiptQuantity', label: 'Qty Received' },
+      { key: 'TransactionID', label: 'Transaction ID' },
+      { key: 'TransactionDetailID', label: 'Transaction Detail ID' },
+    ];
+    const headerRow = columns.map(function(c) { return escapeCsvCell(c.label); }).join(',');
+    const dataRows = rows.map(function(row) {
+      return columns.map(function(col) {
+        let val = row[col.key] ?? row[col.key.toLowerCase()];
+        if (col.key === 'VoucherDate') val = val != null ? formatDateForDisplay(val) : '';
+        return escapeCsvCell(val);
+      }).join(',');
+    });
+    const csv = [headerRow].concat(dataRows).join('\r\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pending-grn-' + (new Date().toISOString().slice(0, 10)) + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function fetchGRNEntries(searchValue) {
@@ -872,6 +910,7 @@
       if (ev.key === 'Enter') ev.preventDefault();
     });
   }
+  if (elements.btnExportPendingGrn) elements.btnExportPendingGrn.addEventListener('click', exportPendingGrnToExcel);
   if (elements.btnJobCardResultsClose) elements.btnJobCardResultsClose.addEventListener('click', closeJobCardResultsModal);
   if (elements.btnJobCardResultsDone) elements.btnJobCardResultsDone.addEventListener('click', closeJobCardResultsModal);
   if (elements.btnJobCardExportExcel) elements.btnJobCardExportExcel.addEventListener('click', exportJobCardToExcel);
