@@ -576,7 +576,7 @@ input:focus, select:focus {
 }
 
 .job-card-entries-table-wrap {
-  max-height: 340px;
+  max-height: 60vh;
   overflow: auto;
 }
 
@@ -587,6 +587,7 @@ input:focus, select:focus {
 .job-card-entries-table {
   width: 100%;
   table-layout: auto;
+  border-collapse: collapse;
 }
 
 .job-card-entries-table th,
@@ -606,6 +607,66 @@ input:focus, select:focus {
   top: 0;
   z-index: 1;
 }
+
+.job-card-toggle-col,
+.job-card-toggle-cell {
+  width: 2rem;
+  min-width: 2rem;
+  padding-left: 0.35rem;
+  padding-right: 0.15rem;
+}
+
+.job-card-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.job-card-group-toggle:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-primary);
+}
+
+.job-card-group-toggle svg {
+  display: block;
+  transition: transform 0.15s ease;
+}
+
+.job-card-group-row {
+  cursor: pointer;
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.job-card-group-row:hover {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.job-card-group-row.is-expanded .job-card-group-toggle svg {
+  transform: rotate(90deg);
+}
+
+.job-card-entries-table td.job-card-group-params {
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.job-card-child-row {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.job-card-child-row td:nth-child(2) {
+  padding-left: 0.9rem;
+}
+
+.modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;

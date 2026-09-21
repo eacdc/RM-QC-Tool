@@ -2,9 +2,11 @@
   'use strict';
 
   const isLocal = typeof window !== 'undefined' && (
+    window.location.protocol === 'file:' ||
+    !window.location.hostname ||
     window.location.hostname === 'localhost' ||
     window.location.hostname === '127.0.0.1' ||
-    window.location.protocol === 'file:'
+    window.location.hostname === '::1'
   );
   const API_BASE_URL = isLocal ? 'http://localhost:3001/api' : 'https://cdcapi.onrender.com/api';
 
@@ -771,6 +773,97 @@
     throw new Error(data.error || 'Failed to fetch entries');
   }
 
+  const JOB_CARD_COLUMNS = [
+    { key: 'VoucherNo', label: 'Voucher number' },
+    { key: 'TransactionDetailID', label: 'Transaction Detail ID' },
+    { key: 'AuditDateTime', label: 'Audit date time' },
+    { key: 'VoucherDate', label: 'Voucher date' },
+    { key: 'ParameterName', label: 'Parameter name(s)' },
+    { key: 'StandardValue', label: 'Standard value' },
+    { key: 'ActualValue', label: 'Actual value' },
+    { key: 'ValidationStatus', label: 'Validation status' },
+  ];
+
+  const JOB_CARD_TOGGLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>';
+
+  function getJobCardField(row, key) {
+    if (!row || !key) return undefined;
+    const lowerKey = key.replace(/([A-Z])/g, function(m) { return m.toLowerCase(); });
+    return row[key] ?? row[lowerKey];
+  }
+
+  function formatJobCardCellDisplay(row, key) {
+    const val = getJobCardField(row, key);
+    if (key === 'AuditDateTime' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))) {
+      return formatDateTimeForDisplay(val);
+    }
+    if (key === 'VoucherDate' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))) {
+      return formatDateForDisplay(val);
+    }
+    if (key === 'TransactionDetailID') {
+      return val != null && val !== '' ? String(val) : '-';
+    }
+    return formatTableCellValue(val);
+  }
+
+  function groupJobCardRowsByTransactionDetailId(rows) {
+    const groups = [];
+    const indexByKey = {};
+    (rows || []).forEach(function(row) {
+      const id = getJobCardField(row, 'TransactionDetailID');
+      const key = id != null && String(id).trim() !== '' ? String(id) : '__ungrouped_' + groups.length;
+      if (indexByKey[key] == null) {
+        indexByKey[key] = groups.length;
+        groups.push({ key: key, rows: [] });
+      }
+      groups[indexByKey[key]].rows.push(row);
+    });
+    return groups;
+  }
+
+  function summarizeJobCardValidation(rows) {
+    let ok = 0;
+    let notOk = 0;
+    let na = 0;
+    let other = 0;
+    (rows || []).forEach(function(row) {
+      const raw = getJobCardField(row, 'ValidationStatus');
+      const s = raw != null ? String(raw).trim() : '';
+      const n = s.toLowerCase().replace(/\s+/g, '');
+      if (n === 'ok') ok += 1;
+      else if (n === 'notok') notOk += 1;
+      else if (n === 'na' || n === '' || n === '-') na += 1;
+      else other += 1;
+    });
+    const parts = [];
+    if (ok) parts.push(ok + ' Ok');
+    if (notOk) parts.push(notOk + ' Not Ok');
+    if (na) parts.push(na + ' NA');
+    if (other) parts.push(other + ' other');
+    return parts.join(', ') || '-';
+  }
+
+  function renderJobCardDetailCells(row) {
+    return JOB_CARD_COLUMNS.map(function(col) {
+      return '<td>' + escapeHtml(formatJobCardCellDisplay(row, col.key)) + '</td>';
+    }).join('');
+  }
+
+  function renderJobCardGroupCells(groupRows) {
+    const first = groupRows[0] || {};
+    const paramLabel = groupRows.length + (groupRows.length === 1 ? ' parameter' : ' parameters');
+    const validationSummary = summarizeJobCardValidation(groupRows);
+    return JOB_CARD_COLUMNS.map(function(col) {
+      let display;
+      if (col.key === 'ParameterName') display = paramLabel;
+      else if (col.key === 'StandardValue' || col.key === 'ActualValue') display = '-';
+      else if (col.key === 'ValidationStatus') display = validationSummary;
+      else display = formatJobCardCellDisplay(first, col.key);
+      const extraClass = col.key === 'ParameterName' ? ' class="job-card-group-params"' : '';
+      return '<td' + extraClass + '>' + escapeHtml(display) + '</td>';
+    }).join('');
+  }
+
   function renderJobCardModal(data, details, searchLabel) {
     const titleEl = elements.jobCardResultsModalTitle;
     const emptyEl = elements.jobCardModalEmpty;
@@ -786,35 +879,49 @@
     }
     if (emptyEl) emptyEl.classList.add('hidden');
     if (wrapEl) wrapEl.classList.remove('hidden');
-    const columns = [
-      { key: 'VoucherNo', label: 'Voucher number' },
-      { key: 'TransactionDetailID', label: 'Transaction Detail ID' },
-      { key: 'AuditDateTime', label: 'Audit date time' },
-      { key: 'VoucherDate', label: 'Voucher date' },
-      { key: 'ParameterName', label: 'Parameter name(s)' },
-      { key: 'StandardValue', label: 'Standard value' },
-      { key: 'ActualValue', label: 'Actual value' },
-      { key: 'ValidationStatus', label: 'Validation status' },
-    ];
-    headEl.innerHTML = '<tr>' + columns.map(function(c) { return '<th>' + escapeHtml(c.label) + '</th>'; }).join('') + '</tr>';
-    bodyEl.innerHTML = rows.map(function(row) {
-      return '<tr>' + columns.map(function(col) {
-        const key = col.key;
-        const lowerKey = key.replace(/([A-Z])/g, function(m) { return m.toLowerCase(); });
-        const val = row[key] ?? row[lowerKey];
-        let display;
-        if (key === 'AuditDateTime' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))) {
-          display = formatDateTimeForDisplay(val);
-        } else if (key === 'VoucherDate' && (val instanceof Date || (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)))) {
-          display = formatDateForDisplay(val);
-        } else if (key === 'TransactionDetailID') {
-          display = val != null && val !== '' ? String(val) : '-';
-        } else {
-          display = formatTableCellValue(val);
-        }
-        return '<td>' + escapeHtml(display) + '</td>';
-      }).join('') + '</tr>';
+    const groups = groupJobCardRowsByTransactionDetailId(rows);
+    headEl.innerHTML = '<tr><th class="job-card-toggle-col" aria-label="Expand"></th>' +
+      JOB_CARD_COLUMNS.map(function(c) { return '<th>' + escapeHtml(c.label) + '</th>'; }).join('') + '</tr>';
+    bodyEl.innerHTML = groups.map(function(group) {
+      const keyAttr = escapeHtml(group.key);
+      const groupHtml = '<tr class="job-card-group-row" data-group-key="' + keyAttr + '" aria-expanded="false">' +
+        '<td class="job-card-toggle-cell">' +
+          '<button type="button" class="job-card-group-toggle" aria-expanded="false" aria-label="Expand QC parameters">' +
+            JOB_CARD_TOGGLE_SVG +
+          '</button>' +
+        '</td>' +
+        renderJobCardGroupCells(group.rows) +
+        '</tr>';
+      const childHtml = group.rows.map(function(row) {
+        return '<tr class="job-card-child-row hidden" data-group-key="' + keyAttr + '">' +
+          '<td class="job-card-toggle-cell"></td>' +
+          renderJobCardDetailCells(row) +
+          '</tr>';
+      }).join('');
+      return groupHtml + childHtml;
     }).join('');
+  }
+
+  function toggleJobCardGroup(groupRow) {
+    if (!groupRow) return;
+    const bodyEl = elements.jobCardModalTableBody;
+    if (!bodyEl || !bodyEl.contains(groupRow)) return;
+    const key = groupRow.getAttribute('data-group-key');
+    if (!key) return;
+    const expand = groupRow.getAttribute('aria-expanded') !== 'true';
+    groupRow.setAttribute('aria-expanded', expand ? 'true' : 'false');
+    groupRow.classList.toggle('is-expanded', expand);
+    const btn = groupRow.querySelector('.job-card-group-toggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', expand ? 'true' : 'false');
+      btn.setAttribute('aria-label', expand ? 'Collapse QC parameters' : 'Expand QC parameters');
+    }
+    const children = bodyEl.querySelectorAll('tr.job-card-child-row');
+    for (let i = 0; i < children.length; i++) {
+      if (children[i].getAttribute('data-group-key') === key) {
+        children[i].classList.toggle('hidden', !expand);
+      }
+    }
   }
 
   function openJobCardResultsModal() {
@@ -914,6 +1021,13 @@
   if (elements.btnJobCardResultsClose) elements.btnJobCardResultsClose.addEventListener('click', closeJobCardResultsModal);
   if (elements.btnJobCardResultsDone) elements.btnJobCardResultsDone.addEventListener('click', closeJobCardResultsModal);
   if (elements.btnJobCardExportExcel) elements.btnJobCardExportExcel.addEventListener('click', exportJobCardToExcel);
+  if (elements.jobCardModalTableBody) {
+    elements.jobCardModalTableBody.addEventListener('click', function(ev) {
+      const groupRow = ev.target.closest('tr.job-card-group-row');
+      if (!groupRow) return;
+      toggleJobCardGroup(groupRow);
+    });
+  }
 
   async function fetchInspectorPerformance(startDate, endDate) {
     const data = await apiRequest('raw-qc/reports/inspector-performance', {
