@@ -747,14 +747,8 @@
         return escapeCsvCell(val);
       }).join(',');
     });
-    const csv = [headerRow].concat(dataRows).join('\r\n');
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'pending-grn-' + (new Date().toISOString().slice(0, 10)) + '.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    const csv = buildCsvWithReportHeader('Pending GRNs', headerRow, dataRows);
+    downloadCsvFile('pending-grn-' + (new Date().toISOString().slice(0, 10)) + '.csv', csv);
   }
 
   async function fetchGRNEntries(searchValue) {
@@ -932,11 +926,32 @@
     if (elements.jobCardResultsModal) elements.jobCardResultsModal.classList.add('hidden');
   }
 
+  const EXPORT_COMPANY_NAME = 'CC Printers Pvt Ltd';
+
   function escapeCsvCell(v) {
     if (v == null) return '';
     const s = String(v);
     if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
     return s;
+  }
+
+  function buildCsvWithReportHeader(reportName, headerRow, dataRows) {
+    return [
+      escapeCsvCell(EXPORT_COMPANY_NAME),
+      escapeCsvCell(reportName),
+      '',
+      headerRow,
+    ].concat(dataRows).join('\r\n');
+  }
+
+  function downloadCsvFile(filename, csv) {
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function exportJobCardToExcel() {
@@ -971,14 +986,12 @@
         return escapeCsvCell(val);
       }).join(',');
     });
-    const csv = [headerRow].concat(dataRows).join('\r\n');
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'qc-entries-' + (new Date().toISOString().slice(0, 10)) + '.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    const searchLabel = (elements.searchAuditedGrnInput && elements.searchAuditedGrnInput.value)
+      ? elements.searchAuditedGrnInput.value.trim()
+      : '';
+    const reportName = searchLabel ? 'QC entries for ' + searchLabel : 'QC entries';
+    const csv = buildCsvWithReportHeader(reportName, headerRow, dataRows);
+    downloadCsvFile('qc-entries-' + (new Date().toISOString().slice(0, 10)) + '.csv', csv);
   }
 
   async function handleJobCardSearch() {
