@@ -739,16 +739,15 @@
       { key: 'TransactionID', label: 'Transaction ID' },
       { key: 'TransactionDetailID', label: 'Transaction Detail ID' },
     ];
-    const headerRow = columns.map(function(c) { return escapeCsvCell(c.label); }).join(',');
+    const headers = columns.map(function(c) { return c.label; });
     const dataRows = rows.map(function(row) {
       return columns.map(function(col) {
         let val = row[col.key] ?? row[col.key.toLowerCase()];
         if (col.key === 'VoucherDate') val = val != null ? formatDateForDisplay(val) : '';
-        return escapeCsvCell(val);
-      }).join(',');
+        return val == null ? '' : String(val);
+      });
     });
-    const csv = buildCsvWithReportHeader('Pending GRNs', headerRow, dataRows);
-    downloadCsvFile('pending-grn-' + (new Date().toISOString().slice(0, 10)) + '.csv', csv);
+    downloadExcelReport('PENDING GRNs', headers, dataRows, 'pending-grn-' + (new Date().toISOString().slice(0, 10)) + '.xls');
   }
 
   async function fetchGRNEntries(searchValue) {
@@ -926,26 +925,77 @@
     if (elements.jobCardResultsModal) elements.jobCardResultsModal.classList.add('hidden');
   }
 
-  const EXPORT_COMPANY_NAME = 'CC Printers Pvt Ltd';
+  const EXPORT_COMPANY_NAME = 'CDC PRINTERS PVT. LTD.';
+  const EXPORT_COMPANY_ADDRESS = '45, RADHANATH CHOWDHURY ROAD, TANGRA INDUSTRIAL ESTATE-II, KOLKATA-700015';
 
-  function escapeCsvCell(v) {
-    if (v == null) return '';
-    const s = String(v);
-    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
-    return s;
+  function escapeXml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  function buildCsvWithReportHeader(reportName, headerRow, dataRows) {
-    return [
-      escapeCsvCell(EXPORT_COMPANY_NAME),
-      escapeCsvCell(reportName),
-      '',
-      headerRow,
-    ].concat(dataRows).join('\r\n');
+  function excelStringCell(value, styleId) {
+    return '<Cell ss:StyleID="' + styleId + '"><Data ss:Type="String">' + escapeXml(value) + '</Data></Cell>';
   }
 
-  function downloadCsvFile(filename, csv) {
-    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  function buildExcelXml(reportName, headers, dataRows) {
+    const colCount = Math.max((headers || []).length, 1);
+    const mergeAcross = colCount - 1;
+    const headerCells = (headers || []).map(function(label) {
+      return excelStringCell(label, 'ColHeader');
+    }).join('');
+    const bodyXml = (dataRows || []).map(function(row) {
+      const cells = [];
+      for (let i = 0; i < colCount; i++) {
+        cells.push(excelStringCell(row && row[i] != null ? row[i] : '', 'Data'));
+      }
+      return '<Row>' + cells.join('') + '</Row>';
+    }).join('');
+    const columnsXml = (headers || []).map(function() {
+      return '<Column ss:AutoFitWidth="1" ss:Width="90"/>';
+    }).join('');
+    return '<?xml version="1.0"?>\n' +
+      '<?mso-application progid="Excel.Sheet"?>\n' +
+      '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"\n' +
+      ' xmlns:o="urn:schemas-microsoft-com:office:office"\n' +
+      ' xmlns:x="urn:schemas-microsoft-com:office:excel"\n' +
+      ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n' +
+      '<Styles>\n' +
+      '<Style ss:ID="Company"><Font ss:Bold="1" ss:Size="14" ss:Color="#000000"/><Alignment ss:Vertical="Center"/></Style>\n' +
+      '<Style ss:ID="Address"><Font ss:Bold="1" ss:Size="10" ss:Color="#000000"/><Alignment ss:Vertical="Center"/></Style>\n' +
+      '<Style ss:ID="Report"><Font ss:Bold="1" ss:Size="12" ss:Color="#000000"/><Alignment ss:Vertical="Center"/></Style>\n' +
+      '<Style ss:ID="ColHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="#000000"/><Alignment ss:WrapText="1" ss:Vertical="Center"/><Borders>' +
+      '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '</Borders></Style>\n' +
+      '<Style ss:ID="Data"><Alignment ss:Vertical="Center"/><Borders>' +
+      '<Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '<Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '<Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '<Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>' +
+      '</Borders></Style>\n' +
+      '</Styles>\n' +
+      '<Worksheet ss:Name="Report">\n' +
+      '<Table>\n' +
+      columnsXml +
+      '<Row ss:Height="20"><Cell ss:MergeAcross="' + mergeAcross + '" ss:StyleID="Company"><Data ss:Type="String">' + escapeXml(EXPORT_COMPANY_NAME) + '</Data></Cell></Row>\n' +
+      '<Row ss:Height="16"><Cell ss:MergeAcross="' + mergeAcross + '" ss:StyleID="Address"><Data ss:Type="String">' + escapeXml(EXPORT_COMPANY_ADDRESS) + '</Data></Cell></Row>\n' +
+      '<Row ss:Height="18"><Cell ss:MergeAcross="' + mergeAcross + '" ss:StyleID="Report"><Data ss:Type="String">' + escapeXml(reportName) + '</Data></Cell></Row>\n' +
+      '<Row ss:Height="24">' + headerCells + '</Row>\n' +
+      bodyXml +
+      '</Table>\n' +
+      '<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><Print><ValidPrinterInfo/></Print></WorksheetOptions>\n' +
+      '</Worksheet>\n' +
+      '</Workbook>';
+  }
+
+  function downloadExcelReport(reportName, headers, dataRows, filename) {
+    const xml = buildExcelXml(reportName, headers, dataRows);
+    const blob = new Blob(['\ufeff' + xml], { type: 'application/vnd.ms-excel' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -974,7 +1024,7 @@
     columns.forEach(function(c) {
       lowerKeys[c.key] = c.key.replace(/([A-Z])/g, function(m) { return m.toLowerCase(); });
     });
-    const headerRow = columns.map(function(c) { return escapeCsvCell(c.label); }).join(',');
+    const headers = columns.map(function(c) { return c.label; });
     const dataRows = rows.map(function(row) {
       return columns.map(function(col) {
         const key = col.key;
@@ -983,15 +1033,14 @@
         if (key === 'AuditDateTime' && val != null) val = formatDateTimeForDisplay(val);
         else if (key === 'VoucherDate' && val != null) val = formatDateForDisplay(val);
         else if (key === 'TransactionDetailID' && val != null) val = String(val);
-        return escapeCsvCell(val);
-      }).join(',');
+        return val == null ? '' : String(val);
+      });
     });
     const searchLabel = (elements.searchAuditedGrnInput && elements.searchAuditedGrnInput.value)
       ? elements.searchAuditedGrnInput.value.trim()
       : '';
-    const reportName = searchLabel ? 'QC entries for ' + searchLabel : 'QC entries';
-    const csv = buildCsvWithReportHeader(reportName, headerRow, dataRows);
-    downloadCsvFile('qc-entries-' + (new Date().toISOString().slice(0, 10)) + '.csv', csv);
+    const reportName = searchLabel ? 'QC ENTRIES FOR ' + searchLabel : 'QC ENTRIES';
+    downloadExcelReport(reportName, headers, dataRows, 'qc-entries-' + (new Date().toISOString().slice(0, 10)) + '.xls');
   }
 
   async function handleJobCardSearch() {
